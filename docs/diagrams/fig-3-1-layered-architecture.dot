@@ -1,0 +1,44 @@
+// Figure 3.1: Layered architecture -- 2 callers, 2 adapters, 1 core, external engines
+digraph layered_architecture {
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+
+  rankdir=TB;
+  compound=true;
+  labelloc="t";
+  label=<<b>CLI and MCP share the same core; engines remain external</b>>;
+
+  // Callers
+  agent [label=<<b>AI agent (MCP client)</b><br/><font point-size="9">Claude Code, Codex, Cursor, Gemini CLI, and others</font>>, fillcolor="#ffffff"];
+  term  [label=<<b>Terminal, scripts, CI</b><br/><font point-size="9">one process per command</font>>, fillcolor="#ffffff"];
+
+  // Adapters
+  mcp [label=<<b>MCP server: rea mcp</b><br/><font point-size="9">stdio by default, HTTP without TLS as an option</font>>, fillcolor="#ffffff"];
+  cli [label=<<b>CLI: rea &lt;command&gt;</b><br/><font point-size="9">TOON, JSON, JSON Lines, YAML output</font>>, fillcolor="#ffffff"];
+
+  // REA core
+  subgraph cluster_core {
+    label=<<b>REA core (src/), dependencies pointing toward the domain</b>>;
+    style="rounded,filled"; fillcolor="#dce8f8"; color="#2f6fd0"; penwidth=1.6;
+    workflows [label=<<b>Application workflows</b><br/><font point-size="9">src/application<br/>identical in CLI and MCP</font>>];
+    domain    [label=<<b>Domain and contracts</b><br/><font point-size="9">Evidence, typed errors,<br/>limits, JSON schemas</font>>];
+    procsup   [label=<<b>Process supervision</b><br/><font point-size="9">src/process: identity, tokens,<br/>timeouts, verified cleanup</font>>];
+    { rank=same; workflows; domain; procsup; }
+  }
+
+  adapters [label=<<b>Engine adapters (ports and providers)</b><br/><font point-size="9">src/ghidra, hopper, ida, kuna, android, frida, browser, pcap, firmware, uefi, dotnet, javascript</font>>, fillcolor="#ffffff"];
+  bridges  [label=<<b>Bridges (bridge/)</b><br/><font point-size="9">Java for Ghidra and JADX; Python for Hopper, IDA, Cutter, GDB, pwntools, mitmproxy; Swift for macOS</font>>, fillcolor="#ffffff"];
+  engines  [label=<<b>External engines, not supplied by REA (except Hopper, upon consent)</b><br/><font point-size="9">Ghidra, Hopper, IDA, Kuna, JADX, JEB, Frida, GDB, Rizin, TShark, Binwalk, Unblob, YARA, browser</font>>, fillcolor="#f1f1f1", color="#888888"];
+
+  { rank=same; agent; term; }
+  { rank=same; mcp; cli; }
+
+  agent -> mcp [label="JSON-RPC MCP"];
+  term  -> cli [label="arguments, stdin"];
+  mcp -> workflows [lhead=cluster_core];
+  cli -> procsup   [lhead=cluster_core];
+  domain -> adapters [ltail=cluster_core];
+  adapters -> bridges;
+  bridges -> engines [label="private socket or TCP loopback,\nrandom per-session token"];
+}
